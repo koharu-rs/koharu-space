@@ -1,0 +1,5 @@
+fonts-noto-cjk
+fonts-noto-core
+libfontconfig1
+libvulkan1
+mesa-vulkan-drivers

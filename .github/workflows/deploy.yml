@@ -1,0 +1,73 @@
+name: Deploy
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+    inputs:
+      koharu:
+        description: The Koharu ref to build the run example from
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  deploy:
+    name: Space
+    # The binary runs on Debian 13's glibc, which is newer than this one's.
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          sudo apt update
+          sudo apt install --no-install-recommends libfontconfig1-dev
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: koharu-rs/koharu
+          ref: ${{ inputs.koharu || 'main' }}
+          path: koharu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: koharu
+      - name: Build the run example
+        working-directory: koharu
+        run: cargo build -p koharu-pipeline --example run
+      - name: Assemble the Space
+        run: |
+          mkdir -p space/bin space/glibc space/cuda-compat
+          cp README.md app.py packages.txt space/
+          cp koharu/target/debug/examples/run space/bin/run
+          strip space/bin/run
+          docker run --rm -v "$PWD/space/glibc:/out" debian:13 bash -euc '
+            apt-get update -qq
+            cd /tmp
+            apt-get download -qq libc6 libstdc++6 libgcc-s1 libgomp1
+            for deb in *.deb; do dpkg -x "$deb" root; done
+            find root -name "*.so*" -path "*x86_64-linux-gnu*" -not -path "*/gconv/*" \
+              -not -path "*/audit/*" -exec cp -L {} /out/ \;'
+          # The compat package of Koharu's runtime's CUDA minimum.
+          repo=https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64
+          file=$(curl -fsSL "$repo/Packages.gz" | gunzip \
+            | awk '/^Package: /{p=$2} p=="cuda-compat-13-3" && /^Filename: /{print $2}' \
+            | sort -V | tail -1)
+          curl -fsSL -o compat.deb "$repo/$file"
+          dpkg -x compat.deb compat
+          find compat -path '*/compat/*' -name '*.so*' -exec cp -L {} space/cuda-compat/ \;
+          ls -la space space/bin space/glibc space/cuda-compat
+      - uses: astral-sh/setup-uv@v10
+      - name: Upload to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: >-
+          uvx --from huggingface_hub hf upload mayocream/koharu space . --repo-type space
+          --delete '*.sh' --delete 'bin/*' --delete 'glibc/*' --delete 'cuda-compat/*'
+          --commit-message "Deploy koharu-space ${GITHUB_SHA::8} with Koharu $(git -C koharu rev-parse --short HEAD)"

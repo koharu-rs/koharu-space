@@ -3,6 +3,9 @@ name: Deploy
 on:
   push:
     branches: ['main']
+  # Every day, so the Space follows Koharu's main.
+  schedule:
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       koharu:

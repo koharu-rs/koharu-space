@@ -21,7 +21,8 @@ Scripts those don't cover take the system's Noto fonts, as the app takes the
 platform's.
 
 The Deploy workflow builds the `run` example from Koharu's `main`, or the ref
-it's given, and uploads it with `app.py` to the Space. It needs the
+it's given, and uploads it with `app.py` to the Space, on every push and once a
+day. It needs the
 `HF_TOKEN` secret, a token that can write to the Space.
 
 ZeroGPU's image is Debian 12, older than the glibc 2.38 and GCC 13 `libstdc++`

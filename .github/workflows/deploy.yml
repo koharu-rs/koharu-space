@@ -63,7 +63,7 @@ jobs:
           dpkg -x compat.deb compat
           find compat -path '*/compat/*' -name '*.so*' -exec cp -L {} space/cuda-compat/ \;
           ls -la space space/bin space/glibc space/cuda-compat
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Upload to the Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}

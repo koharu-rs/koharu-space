@@ -29,9 +29,10 @@ jobs:
     # The binary runs on Debian 13's glibc, which is newer than this one's.
     runs-on: ubuntu-24.04
     steps:
+      # NASM assembles rav1e's x86 code, which Koharu's image crate builds.
       - run: |
           sudo apt update
-          sudo apt install --no-install-recommends libfontconfig1-dev
+          sudo apt install --no-install-recommends libfontconfig1-dev nasm
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
         with:

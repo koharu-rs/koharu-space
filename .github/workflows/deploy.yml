@@ -68,6 +68,23 @@ jobs:
           find compat -path '*/compat/*' -name '*.so*' -exec cp -L {} space/cuda-compat/ \;
           ls -la space space/bin space/glibc space/cuda-compat
       - uses: astral-sh/setup-uv@v10.4.2
+      # The Space's 1 GB holds every version of a file, and each day's binary is
+      # 85 MB. Those that the running version doesn't use go before the upload.
+      - name: Delete superseded files from the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        shell: uv run --with huggingface_hub python {0}
+        run: |
+          from huggingface_hub import HfApi
+
+          api = HfApi()
+          space = {"repo_id": "mayocream/koharu", "repo_type": "space"}
+          files = api.repo_info(**space, files_metadata=True).siblings
+          live = {file.lfs.sha256 for file in files if file.lfs}
+          stale = [file for file in api.list_lfs_files(**space) if file.file_oid not in live]
+          for file in stale:
+              print(f"{file.filename} of {file.pushed_at:%Y-%m-%d %H:%M}, {file.size / 1e6:.1f} MB")
+          api.permanently_delete_lfs_files(lfs_files=stale, **space)
       - name: Upload to the Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
